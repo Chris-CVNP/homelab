@@ -1,0 +1,2 @@
+# Shell scripts run on Linux hosts and fail with CRLF line endings
+*.sh text eol=lf
