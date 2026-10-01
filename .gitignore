@@ -1,0 +1,10 @@
+# Log files are run evidence, not source
+*.log
+# Private keys and credential files must never be versioned
+*.key
+*.pem
+*.ppk
+id_rsa*
+id_ed25519*
+.env
+secrets/
