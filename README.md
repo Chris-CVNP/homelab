@@ -1,23 +1,50 @@
 # Steelbyte Homelab
 
-Documentation for a segmented home lab environment: a Dell PowerEdge R320 running Proxmox VE behind a pfSense firewall, with a Cisco Catalyst 3850 core switch and thirteen VLANs separating management, hypervisor, storage, server, user, camera, guest, SOC, and isolated lab traffic.
+Documentation for a self-hosted homelab built and run by SteelByte: a segmented network behind pfSense and a Cisco Catalyst 3850, two Dell PowerEdge hypervisors running Proxmox VE, and a multi-phase security monitoring and hardening project. Each folder is one project, with a README describing what was done and why, and a runbook so the work can be repeated.
 
-Everything here is work I did on my own equipment. Some of it started as coursework for CVNP 1601 and CVNP 1606 at Metro State, but the builds, the decisions, and the problems documented in them are mine.
+## Sensitive Data Notice
 
-Internal RFC 1918 addressing appears as written throughout, since that space is not routable from outside the network. Public addressing, listening ports, account names, and key material are masked in every document and screenshot.
+Public IP addresses, the public hostname, internet-facing ports, account names, keys, and credentials are masked. Software versions and port numbers are left out on purpose, and remote access is described only in general terms. Private RFC 1918 addresses are shown as they are, because they are not reachable from outside the network and the documents are hard to follow without them. Screenshots are added only after redaction.
 
-## Contents
+## Security Project Status
 
-**network-topology.md** The VLAN layout, device inventory, switch port map, and management access paths. Start here. Every other document assumes this environment.
+| Phase | Work | Status | Folder |
+|---|---|---|---|
+| 0 to 5, W | Pre-flight checks, push alerts, fail2ban fix, patch management, CrowdSec, Jellyfin hardening, WireGuard access profiles | Done | security-monitoring-core |
+| 6 | Wazuh SIEM, then extensions 6C to 6O: firewall, switch, DNS, hypervisor, hardware, desktop, threat intelligence, VirusTotal, honeypot | Done | security-monitoring-core, phase6-wazuh-detection-extensions |
+| 7 | DMZ segmentation, R320 link bond, R730 bring-up, media library isolation | Done | phase-7-dmz-and-r730-bring-up |
+| 8 | Lynis auditing and hardening | VMs done, hosts remaining | Not yet published |
+| 9 | Suricata network intrusion detection on the DMZ and on pfSense | Built, tuning | phase-9-network-intrusion-detection |
+| 10 | Office-style VoIP phone system on its own voice VLAN | In progress | Not yet published |
+| 11 | GitHub account monitoring | Planned | |
+| 12 | Proxmox Backup Server, scheduled backups, restore testing, config backups | In progress: verified backups to the second server; backup server still to come | |
+| 13 | Vulnerability management and login assurance testing | Planned | |
+| 14 | Uptime and certificate monitoring | Planned | |
 
-**vm-migration/** Moving two live virtual machines from VMware Workstation on a laptop to Proxmox VE on the R320, preserving the existing Windows 11 installation rather than rebuilding it. Covers the virtual TPM and UEFI requirements that do not survive an import, the storage driver problem that decides which bus the disk attaches to, and a total loss of network on the Linux guest traced to a stale interface name. Includes a runbook written so another technician could repeat the procedure.
+## Projects
 
-**ubuntu-lab-build/** Building and hardening the Ubuntu Server lab host: replacing password authentication with an ed25519 key pair, removing direct root login, adding a brute force countermeasure, and verifying the result against the fully resolved SSH configuration rather than a single config file.
+| Folder | What it covers |
+|---|---|
+| network-topology.md | VLAN layout, device inventory, switch port map, management access paths |
+| vm-migration | Moving coursework VMs from VMware to Proxmox |
+| ubuntu-lab-build | Ubuntu Server lab VM build and hardening |
+| remote-access | WireGuard remote access on pfSense |
+| glpi | GLPI ticketing system build and configuration |
+| glpi-household-helpdesk | VPN-only GLPI access for household users, ticket push alerts, asset inventory |
+| security-monitoring-core | Phases 0 to 6 and Part W of the security project |
+| phase6-wazuh-detection-extensions | Wazuh detection and alerting extensions 6C to 6O |
+| zfs-health-alerting | ZFS pool health events and checks routed to Wazuh |
+| wazuh-indexer-recovery | Dashboard outage, alert backfill, and an indexing fix |
+| wazuh-dllhost-alert-tuning | Silencing a right-click false positive with a narrow rule |
+| wazuh-dns-and-whodata-tuning | DNS alert tuning and who-made-the-change on Wazuh's own files |
+| ssh-key-only-access | SSH key coverage audit and key-only login on every host |
+| vm101-remote-desktop | Remote Desktop to a lab VM with a two-way clipboard, scoped to one client |
+| phase-7-dmz-and-r730-bring-up | Phase 7 |
+| phase-9-network-intrusion-detection | Phase 9 |
+| r730-fiber-lacp-bond | Second fiber link and LACP bond on the R730 |
+| php2shell-patch | Patching for the October 2026 PHP2Shell vulnerabilities |
+| windows-local-account-lockout | Investigation of background apps locking out a local Windows account |
 
-**remote-access/** A WireGuard road warrior VPN on pfSense providing remote access to the lab without exposing the hypervisor management interface, RDP, or SSH to the public internet. The tunnel is configured and the client access rule is scoped to a single VLAN. External validation is not yet complete, and the document says so rather than claiming otherwise.
+## AI Assistance
 
-**glpi/** Standing up GLPI as a ticketing, asset management, and knowledge base system for the lab. Built entirely from the Proxmox host CLI with no file transfer from a workstation, on Debian 13 with Apache, MariaDB, and PHP, served over HTTPS and separated into the directory layout GLPI recommends. Includes the six problems hit along the way, among them a single-character typo in a PHP limit that made the application silently reject form submissions, and a separate write-up of the category tree, templates, and workflow configured through the REST API.
-
-## A Note on Status
-
-Where something is finished, these documents say so and show the evidence. Where something is configured but not yet proven working, they say that instead. A control that has not been observed working is not a control that has been verified, and writing it up as complete would make the rest of the documentation less trustworthy rather than more impressive.
+These documents were drafted with AI assistance from my own build work and notes. The infrastructure, the commands run, the decisions made, and the verification results are mine. Each project README has its own AI use statement recording what AI did and where it was wrong.
