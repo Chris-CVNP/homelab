@@ -1,0 +1,10 @@
+# r730-site.conf.example
+# Author:  SteelByte
+# Purpose: Site-specific values for r730-firewall.sh. Copy this file to
+#          /root/r730-site.conf on the hypervisor and fill in real values.
+#          The real file is kept out of the repository.
+#
+# The SSH port and the web interface port of this hypervisor. The firewall
+# rules written by the script allow these two ports from the listed sources.
+SSH_PORT="PORT"
+GUI_PORT="PORT"

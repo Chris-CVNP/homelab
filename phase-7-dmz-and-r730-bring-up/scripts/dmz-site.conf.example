@@ -1,0 +1,23 @@
+# dmz-site.conf.example
+# Author:  SteelByte
+# Purpose: Site-specific values for dmz-test-guest.sh and move-vm200-dmz.sh.
+#          Copy this file to /root/dmz-site.conf on the hypervisor and fill in
+#          real values. The real file is kept out of the repository.
+#
+# Internal services that must NOT be reachable from the DMZ, as "ip:port",
+# separated by spaces. List the management, monitoring, and ticketing services
+# on the internal networks, plus the firewall's own management ports.
+BLOCK_TCP="10.10.150.1:PORT 10.10.50.10:PORT 10.10.50.10:PORT"
+
+# Internal addresses that must NOT answer a ping from the DMZ.
+BLOCK_PING="10.10.50.1 10.10.50.10"
+
+# Used by move-vm200-dmz.sh only.
+# The MAC address of the VM's network card, as shown in its net0 line.
+VM_MAC="XX:XX:XX:XX:XX:XX"
+# The service port the script checks to confirm the VM is up in the DMZ.
+SERVICE_PORT="PORT"
+
+# Used by p026-media-dataset.sh only.
+# The SSH port of the backup server the media library is copied to.
+BACKUP_PORT="PORT"
