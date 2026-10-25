@@ -1,0 +1,28 @@
+repository_path	original_screenshot	classification	description
+evidence/timeline/01-4625-2026-09-15-193209-edge.png	Screenshot 2026-09-18 150336(2).png	primary	Event 4625; 2026-09-15 7:32:09 PM; msedge.exe; PID 0x60bc; status 006D/006A.
+evidence/timeline/02-4625-2026-09-15-203402-webview2.png	Screenshot 2026-09-18 150329(2).png	primary	Event 4625; 2026-09-15 8:34:02 PM; msedgewebview2.exe; PID 0x561c; status 006D/006A.
+evidence/timeline/03-4625-2026-09-16-211653-webview2.png	Screenshot 2026-09-18 150322(2).png	primary	Event 4625; 2026-09-16 9:16:53 PM; msedgewebview2.exe; PID 0x5070; status 006D/006A.
+evidence/timeline/04-4625-2026-09-17-112328-webview2.png	Screenshot 2026-09-18 150310(2).png	primary	Event 4625; 2026-09-17 11:23:28 AM; msedgewebview2.exe; PID 0x2c4c; status 006D/006A.
+evidence/timeline/05-4740-2026-09-17-112328-lockout.png	Screenshot 2026-09-18 152108(2).png	primary	Event 4740; Master locked at the same second as the fourth bad-password failure.
+evidence/timeline/06-4625-2026-09-18-145733-webview2-restriction.png	Screenshot 2026-09-18 150301(2).png	primary	Event 4625; msedgewebview2.exe; PID 0x4f34; status 006E account restriction.
+evidence/timeline/07-4625-2026-09-18-145737-edge-restriction.png	Screenshot 2026-09-18 154752(2).png	primary	Event 4625; msedge.exe; PID 0x1c1c; status 006E account restriction.
+evidence/process/01-edge-session-start-pid-7196.png	Screenshot 2026-09-18 171846.png	primary	PID 7196 / 0x1c1c; Edge parented by Explorer; win-session-start command line.
+evidence/process/02-grammarly-webview2-pid-20276.png	Screenshot 2026-09-18 171903.png	primary	PID 20276 / 0x4f34; Edge WebView2 parented by Grammarly Desktop.
+evidence/live-validation/01-grammarly-open-webview2-failure-182710.png	Screenshot 2026-09-18 182719.png	primary-live-validation	Opening Grammarly was followed by a monitored Edge WebView2 wrong-password failure at 2026-09-18 6:27:10 PM; status 006D/006A.
+evidence/live-validation/02-grammarly-open-webview2-failure-182737.png	Screenshot 2026-09-18 182744.png	primary-live-validation	Second monitored Edge WebView2 wrong-password failure at 2026-09-18 6:27:37 PM, 27 seconds after the first; status 006D/006A.
+evidence/live-validation/03-bad-password-counter-zero.png	13b043cd-b181-4676-ad04-9b0f76b5a426.png	primary-live-validation	Post-remediation verification; Win32_NetworkLoginProfile reports BadPasswordCount 0 for SteelByte\\Master.
+evidence/implementation/01-local-account-status.png	Screenshot 2026-09-18 171744.png	primary	Master enabled and not locked when checked.
+evidence/implementation/02-popup-monitor-test.png	Screenshot 2026-09-18 170124.png	primary	Harmless test notification displayed successfully.
+evidence/implementation/03-scheduled-task-verification.png	Screenshot 2026-09-18 170420.png	primary	Task enabled; Security log; events 4625 and 4740; TestMode false.
+evidence/implementation/04-unlock-helper-validation.png	Screenshot 2026-09-18 171945.png	primary	Helper ran under process-scoped bypass; no change because unlocked.
+evidence/implementation/05-lockout-write-path-validation.png	Screenshot 2026-09-18 171654.png	primary	CIM write accepted; account remained unlocked; policy unchanged.
+evidence/appendix/A1-notification-script-validation.png	Screenshot 2026-09-18 171703.png	appendix	Final notification-script parser/instruction validation.
+evidence/appendix/A2-execution-policy-block-and-correction.png	Screenshot 2026-09-18 171713.png	appendix	Direct execution blocked; process-scoped bypass succeeds.
+evidence/appendix/A3-helper-diagnostic-validation.png	Screenshot 2026-09-18 171722.png	appendix	Helper exists, parses, finds account, and ran elevated.
+evidence/appendix/A4-rejected-parser-error.png	Screenshot 2026-09-18 171734.png	appendix	Malformed AI-proposed diagnostic rejected after parser error.
+evidence/appendix/A5-full-task-configuration.png	Screenshot 2026-09-18 171754.png	appendix	Full scheduled-task update and verification.
+evidence/appendix/A6-notification-script-creation.png	Screenshot 2026-09-18 171813.png	appendix	Notification-script creation command and file result.
+evidence/appendix/A7-searchhost-webview2-control.png	Screenshot 2026-09-18 171915.png	appendix	Comparison WebView2 process tree parented by SearchHost.
+evidence/live-validation/04-final-shutdown-gate-zero-counter.png	7a779970-8d1b-40bc-b3b1-1516bcaadf69.png	primary-live-validation	Final pre-shutdown gate; GrammarlyRunning False, BadPasswordCount 0, AccountLocked False.
+evidence/implementation/06-task-parallel-policy-verification.png	dd72277d-55e1-4591-bd73-0877dc9e0a13.png	primary	Scheduled task enabled; MultipleInstancesPolicy Parallel; ExecutionTimeLimit PT5M; backup XML created.
+RUNBOOK.md	Derived from verified incident record, chat transcript, Security event evidence, and post-change validation	analysis	Professional GitHub-ready response runbook with safety gates, verified commands, monitoring correction, rollback, escalation, and publication checklist.

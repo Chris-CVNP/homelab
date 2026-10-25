@@ -1,0 +1,537 @@
+WINDOWS LOCAL-ACCOUNT LOCKOUT INVESTIGATION
+DETAILED HANDOFF / CASE RECORD
+
+Prepared: 2026-09-23
+Systems: STEELBYTE (desktop), LAPTOP (laptop)
+Account: local account Master
+Document status: public-safe reconstruction for GitHub/classroom use
+
+======================================================================
+1. PURPOSE
+======================================================================
+
+This file is a chronological technical handoff of the investigation. It is
+intended to accompany the professional Markdown runbook. It records what was
+observed, what was changed, which tests were safe, which conclusions were
+supported, and which questions remain unresolved.
+
+Excluded from this public record:
+
+- passwords and password values;
+- BitLocker recovery keys;
+- complete SIDs, GUIDs, tokens, and WebView profile identifiers;
+- detailed instructions for bypassing the normal Windows sign-in boundary;
+- unrelated personal data visible in screenshots.
+
+======================================================================
+2. ORIGINAL INCIDENT
+======================================================================
+
+The desktop started normally and passed its firmware/TPM protections. At the
+Windows sign-in screen, the first visible attempt against the only local account
+returned:
+
+    The referenced account is currently locked out and may not be logged on to.
+
+The user was highly confident that the password was correct. The computer had a
+strict local lockout policy:
+
+    Lockout threshold:                    4
+    Lockout duration (minutes):           2880
+    Lockout observation window (minutes): 2880
+
+There was no Hello PIN, no alternate local login account, and no Microsoft
+account sign-in path. The user explicitly chose not to weaken the policy.
+
+A BitLocker recovery key could unlock the encrypted volume but could not unlock
+or authenticate the Windows local account.
+
+======================================================================
+3. HISTORICAL RECOVERY NOTE
+======================================================================
+
+Because only one account existed, offline recovery was used on the authorized,
+personally controlled computer. During recovery, the local password was
+temporarily reset to blank. The account was then entered and a new password was
+set after login. System files altered for emergency access were restored and
+checked afterward.
+
+The complete bypass procedure is intentionally excluded from this public file.
+Its inclusion would add security risk without improving the lockout-analysis
+lesson. The incident report should describe authorization, recovery outcome,
+system-file restoration, and password restoration—not publish a reusable bypass.
+
+======================================================================
+4. DESKTOP ROOT-CAUSE EVIDENCE
+======================================================================
+
+Security Event ID 4625 showed failed authentication against Master. Relevant
+fields were:
+
+    Status:                 0xC000006D
+    SubStatus:              0xC000006A
+    Logon Type:             2
+    Logon Process:          Advapi
+    Authentication Package: Negotiate
+
+Microsoft documents 0xC000006A as an incorrect-password condition. The calling
+executables were Microsoft Edge or Microsoft Edge WebView2 processes.
+
+Verified threshold-producing sequence:
+
+    2026-09-15 19:32:09  msedge.exe           Event 4625
+    2026-09-15 20:34:02  msedgewebview2.exe   Event 4625
+    2026-09-16 21:16:53  msedgewebview2.exe   Event 4625
+    2026-09-17 11:23:28  msedgewebview2.exe   Event 4625 + Event 4740
+
+These four events occurred inside the configured 48-hour observation window.
+They explain why the account was already locked before the next visible sign-in.
+
+Additional desktop evidence on 2026-09-18:
+
+    16:41:29  msedge.exe          PID 7196   Record 483433
+    18:21:36  msedgewebview2.exe  PID 12734  Record 484316  no dialog
+    18:27:10  msedgewebview2.exe  PID 7540   Record 484541  dialog
+    18:27:37  msedgewebview2.exe  PID 4908   Record 484585  dialog
+
+Process inspection for PID 7196 showed:
+
+    Process:     msedge.exe
+    Parent:      explorer.exe
+    CommandLine: msedge.exe --no-startup-window --win-session-start
+
+The process path was genuine Microsoft Edge. This did not establish why it was
+submitting a password.
+
+======================================================================
+5. CONNECTED-ACCOUNT REVIEW
+======================================================================
+
+The desktop was not Azure AD joined, Enterprise joined, or domain joined. It was
+Workplace joined and had one work account. Windows Web Account Manager also had
+a consumer Microsoft authority available for application sign-in.
+
+The user needed the connected identities for Outlook and a school account and
+did not want to remove them without evidence. That was the correct choice:
+connected-account presence alone does not prove that the identity caused the
+local-account failure.
+
+Potentially identifying credential targets, account IDs, and GUIDs are omitted
+from this public record.
+
+======================================================================
+6. LIVE GRAMMARLY EVIDENCE
+======================================================================
+
+On the desktop, opening Grammarly produced two failed-logon popups:
+
+    2026-09-18 18:27:10
+    2026-09-18 18:27:37
+
+Both named msedgewebview2.exe and carried the same bad-password status pair.
+At least one captured WebView2 process had Grammarly.Desktop.exe in its parent
+chain. This was real, useful evidence linking the behavior to Grammarly activity.
+
+However, another WebView2 sample was associated with SearchHost.exe. WebView2 is
+a shared runtime, so the executable name by itself is insufficient attribution.
+
+Conclusion at that stage:
+
+    Grammarly was a leading suspect, but the exact stale-secret store or
+    internal component was not proved.
+
+======================================================================
+7. POPUP MONITOR
+======================================================================
+
+Components created:
+
+    C:\ProgramData\MasterLogonAlert\Notify-MasterLogon.ps1
+    C:\ProgramData\MasterLogonAlert\Unlock-Master.ps1
+    C:\ProgramData\MasterLogonAlert\Alerts.log
+    Scheduled task: Master Account Lockout Warning
+
+The monitor watches Security events 4625 and 4740 for Master. For Event 4625 it
+further restricts the alert to SubStatus 0xC000006A. The event trigger passes the
+exact EventRecordId so that the script reads and displays the event that actually
+caused the trigger.
+
+Validation sequence:
+
+1. Parse the PowerShell script and verify zero parser errors.
+2. Run the script's -Test mode to show a harmless information dialog.
+3. Use a temporary scheduled task triggered by harmless Application Event 100.
+4. Confirm that the interactive popup appears.
+5. Remove the temporary task.
+6. Enable the real Security-log trigger.
+
+No intentional failed password was used to test the monitor.
+
+The original task used:
+
+    MultipleInstancesPolicy: IgnoreNew
+    ExecutionTimeLimit:      PT5M
+
+This explained why the 18:21:36 event did not produce a dialog: an earlier task
+instance was still active. The user preferred every event to create its own
+dialog, even if multiple dialogs were stacked.
+
+The task was backed up to:
+
+    C:\ProgramData\MasterLogonAlert\Task-Before-Parallel.xml
+
+It was then changed to:
+
+    MultipleInstancesPolicy: Parallel
+
+Verification returned:
+
+    TaskName:                Master Account Lockout Warning
+    Enabled:                 True
+    MultipleInstancesPolicy: Parallel
+    ExecutionTimeLimit:      PT5M
+    BackupCreated:           True
+
+======================================================================
+8. POWERSHELL CORRECTIONS
+======================================================================
+
+Correction 1:
+
+    Unlock-LocalUser -Name Master
+
+was not available because Unlock-LocalUser is not a standard local-account
+cmdlet in the tested environment.
+
+Correction 2:
+
+    Get-LocalUser -Name Master | Select Name,Enabled,LockedOut
+
+did not provide a useful LockedOut property. The investigation moved to
+Win32_UserAccount.Lockout and Win32_NetworkLoginProfile.BadPasswordCount.
+
+Correction 3:
+
+An if block and its else clause must be submitted together in interactive
+PowerShell. Pasting else after the completed if block causes:
+
+    The term 'else' is not recognized...
+
+Correction 4:
+
+The initial multi-line elevation test had mismatched type-expression
+parentheses. The corrected form stored WindowsIdentity and WindowsPrincipal in
+variables first.
+
+Correction 5:
+
+Direct script execution was blocked by the system execution policy. The safe
+one-process test used:
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> -Test
+
+This did not change machine policy.
+
+Correction 6:
+
+Parsing the English text "Bad password count" from net user can return null.
+The language-neutral CIM profile property was used instead.
+
+Correction 7 (most important):
+
+Writing Win32_UserAccount.Lockout=False does not reset a nonlocked account's
+bad-password count. On the desktop, the call was accepted while the count was 1,
+and the count remained 1 afterward.
+
+======================================================================
+9. LAPTOP DEPLOYMENT
+======================================================================
+
+Laptop identity check:
+
+    ComputerName:    LAPTOP
+    SignedInAccount: LAPTOP\Master
+    RunningElevated: True
+
+Laptop policy:
+
+    Lockout threshold:                    Never
+    Lockout duration (minutes):           30
+    Lockout observation window (minutes): 30
+    Logon audit policy:                   Success and Failure
+
+Because the threshold was Never, the duration and observation-window values did
+not produce an automatic lockout. The monitor was still useful for detecting
+and documenting bad-password events. The policy was not changed.
+
+Final laptop monitor audit:
+
+    ScriptExists:           True
+    ScriptParserErrors:     0
+    TaskState:              Ready
+    WatchesEvent4625:       True
+    WatchesEvent4740:       True
+    FiltersForMaster:       True
+    PassesEventRecordId:    True
+    ParallelPopups:         True
+    RunsInteractively:      True
+    RunsHighestAvailable:   True
+    AccountCurrentlyLocked: False
+    BadPasswordCount:       0
+
+The safe popup test succeeded.
+
+======================================================================
+10. LAPTOP EVENT HISTORY
+======================================================================
+
+Four historical failures were found:
+
+2026-09-16 12:41:45
+    RecordId:       1464581
+    WebView2:       [version]
+    ProcessId:      0x2d14 / 11540
+
+2026-09-16 12:54:02
+    RecordId:       1465433
+    WebView2:       [version]
+    ProcessId:      0x1f24 / 7972
+
+2026-09-18 10:08:11
+    RecordId:       1480376
+    WebView2:       [version]
+    ProcessId:      0x67b0 / 26544
+
+2026-09-22 14:41:06
+    RecordId:       1489056
+    WebView2:       [version]
+    ProcessId:      0x8648 / 34376
+
+All four had:
+
+    Status:                 0xC000006D
+    SubStatus:              0xC000006A
+    LogonType:              2
+    LogonProcess:           Advapi
+    AuthenticationPackage: Negotiate
+
+======================================================================
+11. LAPTOP WORD/WEBVIEW2 CORRELATION
+======================================================================
+
+The latest process was still running, so a live parent walk produced:
+
+Level 0
+    Process:     msedgewebview2.exe
+    PID:         34376
+    Parent PID:  24636
+    Evidence:    embedded-browser WebView; host name WINWORD.EXE; Office
+                 16.0 Wef webview2 data directory; single-sign-on feature flag
+
+Level 1
+    Process:     WINWORD.EXE
+    PID:         24636
+    Parent PID:  15772
+    Action:      opened a CVNP lab-guide Word document
+
+Level 2
+    Process:     explorer.exe
+    PID:         15772
+
+Level 3
+    Original process had already exited.
+
+This proved that Event 1489056 came from a WebView2 process hosted by Microsoft
+Word. Microsoft documents that Office Add-ins use embedded webviews, including
+Edge WebView2 on supported Windows/Office configurations. Grammarly documents
+that Grammarly for Windows operates in Microsoft Word.
+
+It did not prove that Grammarly was the only possible Word-integrated component.
+
+======================================================================
+12. CONTROLLED COMPARISON
+======================================================================
+
+CONTROL: Grammarly off
+
+    Start:                    2026-09-22 14:49:57
+    Starting Security record: 1489139
+    Word running:             False
+    Grammarly running:        False
+    Result after opening doc: No qualifying Event 4625
+
+TREATMENT: Grammarly on
+
+    Start:                    2026-09-22 14:57:23
+    Starting Security record: 1489467
+    Word running:             False
+    Grammarly running:        True
+    Result after opening doc: Fault could not be reproduced
+
+Interpretation:
+
+    The comparison was inconclusive. The absence of an intermittent event in a
+    short run does not establish that Grammarly is innocent or causal.
+
+======================================================================
+13. PROCESS CREATION AUDITING
+======================================================================
+
+Initial state:
+
+    Detailed Tracking / Process Creation: No Auditing
+
+The laptop was configured for future correlation:
+
+    auditpol /set /subcategory:"Process Creation" /success:enable /failure:disable
+
+Command-line recording was enabled in:
+
+    HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit
+    ProcessCreationIncludeCmdLine_Enabled = 1
+
+Verification:
+
+    Process Creation:      Success
+    CommandLineRecording:  True
+    LoginPolicyChanged:    False
+    LockoutPolicyChanged:  False
+
+Harmless Notepad validation:
+
+    TimeCreated:       2026-09-22 15:10:27
+    RecordId:          1489791
+    NewProcessName:    packaged Windows Notepad path
+    NewProcessId:      0x2818
+    CreatorProcessId:  0x4c70
+    CommandLine:       captured successfully; session value redacted
+
+Privacy note:
+
+    Process command lines can expose filenames, paths, URLs, session values,
+    or credentials. Sanitize Event 4688 exports before publishing them.
+
+======================================================================
+14. DESKTOP RECURRENCE
+======================================================================
+
+On 2026-09-22 at 19:22:57 the desktop monitor reported another bad-password
+event from:
+
+    C:\Program Files (x86)\Microsoft\EdgeWebView\Application\
+    [version]\msedgewebview2.exe
+
+The popup showed the familiar status pair:
+
+    Status:    0xC000006D
+    SubStatus: 0xC000006A
+
+Immediate state:
+
+    GrammarlyRunning: False
+    WordRunning:       False
+    BadPasswordCount:  1
+    AccountLocked:     False
+
+The responsible host may already have exited, so the current process list could
+not conclusively attribute this event.
+
+An administrative write of Lockout=False was accepted but did not change the
+count:
+
+    BeforePasswordCount: 1
+    BeforeLocked:        False
+    AfterPasswordCount:  1
+    AfterLocked:         False
+    PolicyWasChanged:    False
+
+This became the definitive correction to earlier documentation.
+
+A controlled successful local authentication was then performed with runas. The
+user reported that it succeeded. The exact final numeric count table was not
+captured in the chat record. Future operators must re-query the account rather
+than documenting an assumed zero.
+
+======================================================================
+15. CURRENT INTERPRETATION
+======================================================================
+
+PROVED:
+
+- Real local-account bad-password events occurred on both computers.
+- Edge/WebView2 was the immediate caller in the captured events.
+- The original desktop lockout matched four failures inside its 48-hour window.
+- The laptop's newest event came from Word-hosted Office WebView2.
+- The monitor reliably showed safe test dialogs and live event dialogs.
+- Parallel task instances prevent a later alert from being discarded.
+- Lockout=False did not reset the desktop's nonlocked count of 1.
+
+STRONGLY SUPPORTED:
+
+- A background app or embedded web component had stale or incorrect local
+  credentials.
+- Grammarly activity was temporally associated with multiple desktop failures.
+
+NOT PROVED:
+
+- The exact credential store.
+- The precise add-in/component responsible for every WebView2 event.
+- That Grammarly alone caused the Word-hosted event.
+- That the Sep. 22 runas test reduced the desktop count to zero, because the
+  final numerical output was not retained.
+
+======================================================================
+16. OPERATIONAL PROCEDURE FOR THE NEXT POPUP
+======================================================================
+
+1. Do not dismiss every dialog immediately; record its timestamp and Record ID.
+2. Do not sign out, restart, or shut down on STEELBYTE.
+3. Capture running state for Grammarly, Word, Edge, Outlook, and other likely
+   WebView hosts.
+4. Query the exact Security event by Record ID.
+5. Convert the event's hexadecimal process ID to decimal.
+6. Walk the live process's parents while it still exists.
+7. Capture sanitized command lines.
+8. Query BadPasswordCount and Lockout separately.
+9. Export the event or take a sanitized screenshot.
+10. If a strict threshold is active, stop the suspected application before it
+    can submit additional failures.
+11. Do not assume the counter cleared because an unlock write succeeded.
+12. Verify a numerical zero and Lockout=False before shutdown.
+
+======================================================================
+17. RECOMMENDED REPOSITORY CONTENTS
+======================================================================
+
+    runbooks/Windows-Local-Account-Lockout-Runbook-v2.md
+    notes/Windows-Account-Lockout-Investigation-Handoff-2026-09-23.txt
+    scripts/Notify-MasterLogon.ps1
+    scripts/Test-AccountState.ps1
+    evidence/screenshots/
+    evidence/events/
+
+Every public evidence file should be checked for credentials, recovery keys,
+full SIDs, GUIDs, tokens, unrelated browser content, and session strings.
+
+======================================================================
+18. REFERENCES
+======================================================================
+
+Microsoft Event 4625:
+https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625
+
+Microsoft Event 4740:
+https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4740
+
+Microsoft Office Add-in WebView controls:
+https://learn.microsoft.com/en-us/office/dev/add-ins/concepts/browsers-used-by-office-web-add-ins
+
+Microsoft Edge WebView2 and Microsoft 365 Apps:
+https://learn.microsoft.com/en-us/microsoft-365-apps/deploy/webview2-install
+
+Grammarly in Microsoft Office on Windows:
+https://support.grammarly.com/hc/en-us/articles/115000271392-How-to-add-Grammarly-to-Microsoft-Office-on-Windows
+
+======================================================================
+END OF HANDOFF
+======================================================================
