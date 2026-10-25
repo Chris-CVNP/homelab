@@ -1,0 +1,23 @@
+# ids-site.conf.example
+# Author:  SteelByte
+# Purpose: Site-specific values for suricata-vm200.sh,
+#          add-suricata-wazuh-rules.sh, and add-pfsense-suricata-wazuh-rules.sh.
+#          Copy this file to /root/ids-site.conf on the machine the script
+#          runs on and fill in real values. The real file is kept out of the
+#          repository.
+#
+# Used by suricata-vm200.sh, on the monitored virtual machine.
+# The machine's own name, as printed by: hostname
+EXPECTED_HOST="HOSTNAME"
+# The local port of the service behind the reverse proxy. The test request is
+# sent to this port on the loopback address.
+SERVICE_PORT="PORT"
+# A text marker that the local test signature looks for in a web address.
+# At least 8 letters, digits, or hyphens. Pick your own and keep it private:
+# anyone who knows it can make the test alert fire from outside.
+TEST_MARKER="CHANGE-THIS-MARKER"
+
+# Used by the two rule scripts, on the Wazuh manager.
+# The Wazuh level given to the highest severity Suricata alerts. Below 10 they
+# are recorded only. At 10 and above they also send a push notification.
+HIGH_LEVEL="NUMBER"
