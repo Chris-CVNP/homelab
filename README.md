@@ -13,7 +13,7 @@ Public IP addresses, the public hostname, internet-facing ports, account names, 
 | 0 to 5, W | Pre-flight checks, push alerts, fail2ban fix, patch management, CrowdSec, Jellyfin hardening, WireGuard access profiles | Done | security-monitoring-core |
 | 6 | Wazuh SIEM, then extensions 6C to 6O: firewall, switch, DNS, hypervisor, hardware, desktop, threat intelligence, VirusTotal, honeypot | Done | security-monitoring-core, phase6-wazuh-detection-extensions |
 | 7 | DMZ segmentation, R320 link bond, R730 bring-up, media library isolation | Done | phase-7-dmz-and-r730-bring-up |
-| 8 | Lynis auditing and hardening | VMs done, hosts remaining | Not yet published |
+| 8 | Lynis auditing and VM hardening | VMs done, hosts remaining | phase-8-lynis-auditing-and-vm-hardening |
 | 9 | Suricata network intrusion detection on the DMZ and on pfSense | Built, tuning | phase-9-network-intrusion-detection |
 | 10 | Office-style VoIP phone system on its own voice VLAN | In progress | Not yet published |
 | 11 | GitHub account monitoring | Planned | |
@@ -40,8 +40,10 @@ Public IP addresses, the public hostname, internet-facing ports, account names, 
 | ssh-key-only-access | SSH key coverage audit and key-only login on every host |
 | vm101-remote-desktop | Remote Desktop to a lab VM with a two-way clipboard, scoped to one client |
 | phase-7-dmz-and-r730-bring-up | Phase 7 |
+| phase-8-lynis-auditing-and-vm-hardening | Phase 8 |
 | phase-9-network-intrusion-detection | Phase 9 |
 | r730-fiber-lacp-bond | Second fiber link and LACP bond on the R730 |
+| r730-security-parity | Power recovery after a surge, Wazuh stack upgrade, and the R730 brought to the R320's security monitoring |
 | php2shell-patch | Patching for the October 2026 PHP2Shell vulnerabilities |
 | windows-local-account-lockout | Investigation of background apps locking out a local Windows account |
 
