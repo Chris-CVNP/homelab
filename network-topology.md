@@ -1,204 +1,164 @@
 # Steelbyte Homelab Network Topology
 
-Segmented home lab and network architecture. Reflects the network state following the March 2026 cutover, when the TP-Link was converted to access point mode and all addressing moved onto the 10.10.0.0/16 VLAN scheme.
+Segmented home lab network architecture, updated October 2026 for the DMZ, the second hypervisor, the link bonds to both hypervisors, and the voice VLAN.
 
-Internal RFC 1918 addressing is shown as written, since that space is not routable from outside the network and masking it would make the document unusable. Public addressing, listening ports, external hostnames, account names, and key material do not appear here.
+Sensitive data within this document is obfuscated. Public IP addresses and Internet facing service listening port information, user account names and any keys or credentials are left out. Private addressing for internal networks is displayed as it appears, due to RFC 1918 space being non-routable from external locations, and this makes the documentation easier to follow. Port numbers, switch and firewall interface identifiers, hostnames, and software version numbers are left out on purpose, and remote access is described only in general terms.
 
 ## Overview
 
-pfSense serves as the perimeter firewall and inter-VLAN router. A Cisco Catalyst 3850 is the core switch. A TP-Link Archer AX4400 runs in access point mode, providing wireless onto an existing VLAN rather than routing its own network. Thirteen VLANs separate management, switching infrastructure, hypervisors, storage, servers, users, office client access, cameras, guests, administration, SOC tooling, and isolated lab traffic.
+pfSense is the perimeter firewall and the router between VLANs. A Cisco Catalyst 3850 is the core switch. A wireless access point serves the office network. Two Dell PowerEdge hypervisors run Proxmox VE, each joined to the switch by a two-link LACP bond. The one internet-facing service sits alone in a DMZ.
 
-Every other document in this repository assumes this layout. When a write-up says a machine sits on VLAN 50, or that a firewall rule is scoped to 10.10.50.0/24, this is what it refers to.
+Every other document in this repository assumes this layout. When a write-up says a machine sits on VLAN 50, or that a rule is scoped to 10.10.50.0/24, this is what it refers to.
 
 | Field | Value |
 | --- | --- |
-| Environment | Steelbyte homelab |
-| Core firewall | pfSense |
-| Core switch | Cisco Catalyst 3850, STEELBYTE-SW-01 |
-| Wireless | TP-Link Archer AX4400, access point mode |
-| Hypervisor | Dell PowerEdge R320, Proxmox VE, node STEELBYTE-R320 |
-| Primary addressing model | 10.10.x.0/24 VLAN networks |
+| Firewall and router | pfSense |
+| Core switch | Cisco Catalyst 3850 with a 10G uplink module |
+| Wireless | Access point mode, on VLAN 65 |
+| Hypervisor 1 | Dell PowerEdge R320, Proxmox VE, 10.10.50.10 |
+| Hypervisor 2 | Dell PowerEdge R730, Proxmox VE, 10.10.50.11 |
+| Monitoring | Wazuh on VMID 202, 10.10.50.202 |
+| Addressing | 10.10.x.0/24 per VLAN, gateway 10.10.x.1 on pfSense |
+| Rack | 19 inch rack with a fiber patch panel and a copper patch panel |
 
-## Core Physical Topology
+## Physical Topology
 
     Internet
       |
-    Spectrum EU2251 Modem (bridged)
+    ISP modem (bridged)
       |
-    pfSense Firewall / Router
+    pfSense firewall
+      |  one 802.1Q trunk, copper
+    Cisco Catalyst 3850 core switch
       |
-    Cisco Catalyst 3850 Core Switch, STEELBYTE-SW-01
-      |
-      +-- VLAN 10,  MGMT
-      +-- VLAN 20,  SWITCH_INFRA
-      +-- VLAN 30,  HYPERVISOR
-      +-- VLAN 40,  STORAGE
-      +-- VLAN 50,  SERVERS
-      +-- VLAN 60,  USERS
-      +-- VLAN 65,  TPLINK_TRANSIT
-      +-- VLAN 70,  CAMERAS
-      +-- VLAN 80,  GUESTS
-      +-- VLAN 90,  ADMIN
-      +-- VLAN 100, SOC
-      +-- VLAN 200, DIRTY_LAB
-      +-- VLAN 999, BLACKHOLE
+      +-- Access point (VLAN 65), copper
+      +-- R320: two copper links, LACP bond (Port-channel 1), trunk
+      +-- R730: two 10G single-mode fiber links, LACP bond (Port-channel 2), trunk
+      +-- Voice phones (VLAN 120), copper with PoE
+      +-- Every unused port: blackhole VLAN, shut down
+
+Both hypervisor bonds are trunks with the server network as the native VLAN, so a hypervisor's own address and its guests share the bond and any guest can be tagged into another VLAN. Either link in a bond carries everything on its own. The R320 bond passed a failover ping test with no loss, and the R730 bond was proven by pulling each link under a running ping and by a reboot.
+
+Rack cabling passes through the two patch panels, and the rack cabling is labeled.
 
 ## VLAN and Gateway Layout
 
-| VLAN | Name | Gateway | Purpose | In Use |
+| VLAN | Name | Gateway | Purpose | In use |
 | --- | --- | --- | --- | --- |
-| 10 | MGMT | 10.10.10.1 | General management network | Defined |
-| 20 | SWITCH_INFRA | 10.10.20.1 | Switch and infrastructure management | Yes |
+| 10 | MGMT | 10.10.10.1 | General management | Defined |
+| 20 | SWITCH_INFRA | 10.10.20.1 | Switch management | Yes |
 | 30 | HYPERVISOR | 10.10.30.1 | Hypervisor management | Defined |
-| 40 | STORAGE | 10.10.40.1 | Storage network | Defined |
-| 50 | SERVERS | 10.10.50.1 | Servers and application hosts | Yes |
-| 60 | USERS | 10.10.60.1 | User and client access network | Yes |
+| 40 | STORAGE | 10.10.40.1 | Storage | Defined |
+| 50 | SERVERS | 10.10.50.1 | Hypervisors and internal servers | Yes |
+| 60 | USERS | 10.10.60.1 | User access | Yes |
 | 65 | TPLINK_TRANSIT | 10.10.65.1 | Office clients, wireless, cameras, printer | Yes |
 | 70 | CAMERAS | 10.10.70.1 | Camera segment | Defined |
-| 80 | GUESTS | 10.10.80.1 | Guest network | Defined |
-| 90 | ADMIN | 10.10.90.1 | Administrative workstation segment | Defined |
-| 100 | SOC | 10.10.100.1 | SOC, monitoring, and security tooling | Defined |
-| 200 | DIRTY_LAB | 10.10.200.1 | Isolated lab and dirty side testing segment | Defined |
-| 999 | BLACKHOLE | No gateway | Disabled and unused switch ports | Yes |
+| 80 | GUESTS | 10.10.80.1 | Guests | Defined |
+| 90 | ADMIN | 10.10.90.1 | Admin workstations | Defined |
+| 100 | SOC | 10.10.100.1 | SOC tooling | Defined |
+| 120 | VOICE | 10.10.120.1 | VoIP phones | Yes |
+| 150 | DMZ | 10.10.150.1 | The internet-facing guest | Yes |
+| 200 | DIRTY_LAB | 10.10.200.1 | Isolated lab | Defined |
+| 999 | BLACKHOLE | none | Unused switch ports | Yes |
 
-Several VLANs are provisioned but not yet populated. They exist so the addressing plan is settled before the workloads arrive rather than being retrofitted later, but a reader should not assume every segment above carries traffic today.
+Several VLANs are provisioned but not yet populated, so the addressing plan is settled before the workloads arrive.
 
-Two naming notes. VLAN 65 is still named TPLINK_TRANSIT in pfSense, from when the TP-Link ran as a downstream router and VLAN 65 carried its WAN side. Since the conversion to access point mode it functions as the office client and wireless segment. The name is stale, the function is current. Cameras sit on VLAN 65 rather than VLAN 70 because they are wireless and the access point already serves that segment.
+VLAN 65 is still named TPLINK_TRANSIT, from when the access point ran as a router and VLAN 65 was its WAN side. It now carries the office clients. The cameras sit on VLAN 65 because they are wireless.
 
-## DHCP Pools
+Every VLAN rides the same trunk to pfSense, so blocking between VLANs is enforced by pfSense rules, not by the switch. Segmentation tests are aimed at those rules.
+
+## DMZ
+
+The DMZ, VLAN 150, holds only VMID 200, the media server and its reverse proxy, at 10.10.150.100. Its rules allow DNS through the firewall, internet access, and one connection to the monitoring server for its agent. They block the firewall itself and every private network. An escape test from a test container in the DMZ checked every target it could prove was alive and found no leaks, and it refuses to pass unless the allowed traffic also works. The internet-facing service and its intrusion detection are described in phase-7-dmz-and-r730-bring-up and phase-9-network-intrusion-detection.
+
+## DHCP
 
 | Interface | Pool |
 | --- | --- |
-| SERVERS, VLAN 50 | 10.10.50.100 to 10.10.50.200 |
+| SERVERS, VLAN 50 | 10.10.50.101 to 10.10.50.200 |
 | USERS, VLAN 60 | 10.10.60.100 to 10.10.60.200 |
 | TPLINK_TRANSIT, VLAN 65 | 10.10.65.100 to 10.10.65.200 |
 
-Static assignments are made as DHCP reservations outside the pool range. pfSense enforces this, and the reason is sound: a reservation inside the pool does not actually remove the address from circulation, so another device could be handed it while the reserved host is offline.
+Fixed addresses are DHCP reservations outside the pool range, or static on the host. A reservation inside the pool does not take the address out of circulation, so another device could be handed it while the reserved host is offline. Where a server's address is reserved, its last octet matches its VMID.
 
-## Core Devices
+## Hypervisors
 
-| Device | Role | Network / Addressing |
+| | R320 | R730 |
 | --- | --- | --- |
-| Spectrum EU2251 modem | ISP handoff, bridged | Feeds pfSense WAN |
-| pfSense firewall | Perimeter router, inter-VLAN firewall, DHCP, DNS | VLAN gateways on 10.10.x.1 networks |
-| Cisco Catalyst 3850, STEELBYTE-SW-01 | Core switch | Management SVI on VLAN 20, 10.10.20.2 |
-| TP-Link Archer AX4400 | Wireless access point | VLAN 65 |
-| Dell PowerEdge R320 | Proxmox VE host | VLAN 50 |
-| Laptop | Office and administration client | 10.10.65.10 |
-| Desktop | Office and administration client | 10.10.65.11 |
-| Printer | Network printer | 10.10.65.106 |
-| Cameras | Wireless camera devices | VLAN 65 via the access point |
-
-Switch management was moved off VLAN 1. The 3850 originally answered on the default VLAN at 192.168.1.2 and now sits on VLAN 20 at 10.10.20.2. Leaving management on VLAN 1 means it is reachable from any access port that was never explicitly assigned, since VLAN 1 is what an unconfigured port falls into.
+| Address | 10.10.50.10 | 10.10.50.11 |
+| Uplink | Two copper links, LACP bond | Two 10G single-mode fiber links, LACP bond |
+| Bridge | VLAN-aware, on the bond | On the bond |
+| Storage | ZFS raidz1, with the media library on its own size-limited dataset | Hardware RAID 1 boot volume, ZFS RAID-Z2 data pool holding the backup copies |
+| Power | Powers on by itself after an outage | Powers on by itself after an outage |
+| Monitoring | Wazuh agent, hardware event log and ZFS checks, audit rules | Same as the R320 |
+| Out of band | Not connected to any network | Not connected to any network |
 
 ## Virtual Machines
 
-| VMID | Name | Guest | Address | Purpose |
+| VMID | Name | Host | Address | Purpose |
 | --- | --- | --- | --- | --- |
-| 101 | CVNP1606-LAB-Win11 | Windows 11 Enterprise Evaluation | VLAN 50 | Coursework lab endpoint |
-| 102 | CVNP1601-LAB-UBUNTU | Ubuntu Server 24.04 LTS | 10.10.50.103 | Linux lab host, see ubuntu-lab-build/ |
-| 200 | Ubuntu-RIP-01 | Ubuntu | 10.10.50.100 | Jellyfin media host |
-| 201 | GLPI-01 | Debian 13 | 10.10.50.201 | GLPI ITSM, asset and ticket management |
+| 101 | CVNP1606-LAB-Win11 | R320 | 10.10.50.102 | Coursework lab endpoint, see vm101-remote-desktop |
+| 102 | CVNP1601-LAB-UBUNTU | R320 | 10.10.50.103 | Linux lab host, see ubuntu-lab-build |
+| 200 | Ubuntu-RIP-01 | R320 | 10.10.150.100, DMZ | Media server and reverse proxy |
+| 201 | GLPI-01 | R320 | 10.10.50.201 | GLPI ticketing and asset management |
+| 202 | Wazuh | R320 | 10.10.50.202 | Security monitoring |
+| 203 | PBX | R730 | 10.10.50.203 | VoIP phone system, being built |
 
-VM addressing follows a convention of matching the last octet to the VMID where the address is statically reserved. VMID 201 at 10.10.50.201 is the clearest example.
+## Switch Ports
 
-## Cisco Catalyst 3850 Port Map
+| Use | Mode | VLANs |
+| --- | --- | --- |
+| Firewall | 802.1Q trunk | Every VLAN in use or defined |
+| Access point | Access | 65 |
+| R320 | Two-link LACP bond, trunk | Native 50, plus the DMZ |
+| R730 | Two-link LACP bond, trunk | Native 50 |
+| Phones | Access, PoE | 120 |
+| User port | Access | 60 |
+| All unused ports | Access, shut down | 999 |
 
-| Port | Mode | VLANs / Assignment | Connected Device / Purpose |
-| --- | --- | --- | --- |
-| Gi1/0/1 | 802.1Q trunk | 1,10,20,30,40,50,60,65,70,80,90,100,200 | pfSense trunk |
-| Gi1/0/11 | Access | VLAN 60, USERS | User and client access port |
-| Gi1/0/17 | Access | VLAN 65, TPLINK_TRANSIT | TP-Link access point uplink |
-| Gi1/0/45 | Access | VLAN 50, SERVERS | R320 server link |
-| Gi1/0/47 | Access | VLAN 50, SERVERS | R320 second server link |
-| Gi1/0/12 | Access, shutdown | VLAN 999, BLACKHOLE | Unused |
-| Gi1/0/2-10, Gi1/0/13-16, Gi1/0/18-44, Gi1/0/46, Gi1/0/48, Gi1/1/1-2, Te1/1/3-4 | Access, shutdown | VLAN 999, BLACKHOLE | Unused ports |
+Unused ports are assigned to a VLAN with no gateway and shut down. A port left in the default VLAN with no configuration is a live network drop for anyone who plugs into it.
 
-Unused ports are assigned to an unrouted VLAN and administratively shut rather than simply left alone. A port in the default VLAN with no configuration is a live network drop for anyone who plugs into it. Assigning it to a blackhole VLAN with no gateway and shutting it means a cable in an unused port reaches nothing.
+Switch management was moved off VLAN 1 to VLAN 20 at 10.10.20.2. Management on VLAN 1 is reachable from any port that was never explicitly assigned, because that is where an unconfigured port lands.
 
-## Remote Access
+## Voice
 
-A WireGuard tunnel on pfSense provides remote access to the lab from outside the network. It is not a VLAN and does not appear in the table above, but it is a routable network on this firewall.
+The phones are on VLAN 120, except one office phone that sits behind the access point on VLAN 65 and is limited by a firewall rule to the phone system only. The phone system is a virtual machine on the R730, on the server network. The build is documented with Phase 10.
 
-| Item | Value |
-| --- | --- |
-| Tunnel | tun_wg0, Home Lab Remote Access |
-| Assigned interface | WIREGUARDVPN, opt12 |
-| Tunnel network | 10.10.55.0/24, firewall at 10.10.55.1 |
-| Listening port | Masked |
-| Permitted destination | 10.10.50.0/24 only |
+## Remote Access and Internet-Facing Services
 
-Connected clients reach the SERVERS VLAN and nothing else. The interface is assigned rather than left unassigned specifically so it has its own firewall rule tab, which is what makes that scoping possible. Full configuration and current status are in remote-access/remote-access-wireguard.md.
+Remote administration goes through a VPN on the firewall. Each device has its own access profile, limited to what that device needs, and nothing administrative answers from the internet: not the hypervisor, firewall, switch, or monitoring interfaces, and no SSH.
 
-## Internet Facing Services
+One internet-facing service is published through the reverse proxy on VMID 200 in the DMZ, which handles its own TLS certificates and is protected by an intrusion prevention agent and intrusion detection.
 
-Two inbound paths exist. Everything else is denied at the perimeter.
+## Management Access
 
-The WireGuard tunnel above, listening on UDP. A WireGuard endpoint does not respond to traffic it cannot cryptographically validate as belonging to an established session, so it does not answer scans the way an exposed login page does.
-
-A single HTTPS port forward to a Caddy reverse proxy, which fronts the Jellyfin media host on VLAN 50. Caddy handles TLS certificate issuance and renewal automatically. The external hostname is not published here.
-
-The split is deliberate. Services genuinely intended for outside consumption go through the reverse proxy, where exactly one port is open and one process terminates TLS. Anything administrative goes through the VPN instead, which places the client inside the network before it can reach a management interface at all. Neither the Proxmox web interface, nor the pfSense web interface, nor SSH on any host is reachable from the internet.
-
-## Management Access Paths
-
-| Source Network | Destination | Protocol / Port | Purpose |
-| --- | --- | --- | --- |
-| VLAN 65 | pfSense, 10.10.60.1 | HTTPS 8443 | pfSense web interface |
-| VLAN 65 | pfSense | SSH 22 | Firewall administration, key based only |
-| VLAN 65 | Cisco 3850, 10.10.20.2 | SSH 22 | Core switch administration |
-| VLAN 65 | Server network, 10.10.50.0/24 | SSH 22 | Server administration |
-| VLAN 65 | Jellyfin host, 10.10.50.100 | HTTP 8096 | Local application access |
-
-Management access originates from the office client segment rather than from every VLAN, and pfSense SSH accepts key based authentication only, with passwords disabled. Nothing in this table is reachable from outside the network. Remote administration goes through the VPN, which places a connected client inside the network first rather than exposing any of these services to the internet.
-
-## Segmentation Rationale
-
-| Segment | Reason |
-| --- | --- |
-| MGMT | Dedicated management plane |
-| SWITCH_INFRA | Switch and infrastructure administration, off VLAN 1 |
-| HYPERVISOR | Hypervisor management separation |
-| STORAGE | Storage traffic separation |
-| SERVERS | Server and application workload isolation |
-| USERS | User and client access segmentation |
-| TPLINK_TRANSIT | Office clients, wireless, cameras, and printer |
-| CAMERAS | Camera isolation, provisioned |
-| GUESTS | Guest device isolation |
-| ADMIN | Administrative workstation separation |
-| SOC | Security monitoring and SOC tooling |
-| DIRTY_LAB | Isolated lab and dirty side testing |
-| BLACKHOLE | Disabled unused switch ports |
+Management connections come from the office network and from VPN profiles that allow it, not from every VLAN. SSH uses key-based login on every server and on the firewall. Each management interface is reachable only from inside the network.
 
 ## Summary Diagram
 
-                          Internet
-                             |
-                    Spectrum EU2251 Modem
-                             |
-                      pfSense Firewall
-              Perimeter Router / Inter-VLAN Firewall
-                             |
-                     802.1Q Trunk to Core
-                             |
-              Cisco Catalyst 3850, STEELBYTE-SW-01
-                             |
-      +---------+---------+---------+---------+---------+---------+
-      |         |         |         |         |         |         |
-    VLAN 10  VLAN 20   VLAN 30   VLAN 40   VLAN 50   VLAN 60   VLAN 65
-     MGMT    SWITCH    HYPERV.   STORAGE   SERVERS    USERS    TPLINK
-             INFRA                                             TRANSIT
-                |                             |                    |
-           3850 Mgmt                   R320 / Proxmox          TP-Link AP
-           10.10.20.2                  VM 101 Win11            Laptop
-                                       VM 102 Ubuntu           10.10.65.10
-                                       VM 200 Jellyfin         Desktop
-                                       10.10.50.100            10.10.65.11
-                                       VM 201 GLPI             Printer
-                                       10.10.50.201            10.10.65.106
-                                                               Cameras
+                             Internet
+                                |
+                        ISP modem (bridged)
+                                |
+                         pfSense firewall
+                 router between VLANs, DHCP, DNS, VPN
+                                |
+                          802.1Q trunk
+                                |
+                  Cisco Catalyst 3850 core switch
+                                |
+       +-----------+------------+------------+------------+
+       |           |            |            |            |
+    VLAN 20     VLAN 50      VLAN 150     VLAN 65      VLAN 120
+    SWITCH      SERVERS        DMZ        OFFICE        VOICE
+    INFRA          |            |            |            |
+       |      R320 (Po1)    VMID 200     Access point   Phones
+    Switch    VMID 101      Media and    Desktop
+    mgmt      VMID 102      reverse      Laptop
+    10.10.    VMID 201      proxy        Printer
+    20.2      VMID 202      10.10.       Cameras
+              R730 (Po2)    150.100      Office phone
+              VMID 203
 
-      +---------+---------+---------+---------+
-      |         |         |         |         |
-    VLAN 70  VLAN 80   VLAN 90  VLAN 100  VLAN 200
-    CAMERAS  GUESTS     ADMIN     SOC     DIRTY_LAB
+    Defined, not yet populated: VLAN 10, 30, 40, 70, 80, 90, 100, 200
+    Unused switch ports: VLAN 999, shut down
