@@ -20,12 +20,19 @@ Public IP addresses, the public hostname, internet-facing ports, account names, 
 | 12 | Proxmox Backup Server, scheduled backups, restore testing, config backups | In progress: verified backups to the second server; backup server still to come | |
 | 13 | Vulnerability management and login assurance testing | Planned | |
 | 14 | Uptime and certificate monitoring | Planned | |
+| 15 | Ansible fleet management | Planned | |
+| 16 | Server health report | Planned | |
+| 17 | Core switch hardening | Planned | |
+| 18 | Windows endpoint hardening | Planned | |
+| 19 | Detection engineering: MITRE ATT&CK mapping, web shell and Sysmon detections | Planned | |
+| 20 | Governance and incident response | Planned | |
+| 21 | Cloud cost comparison | Planned | |
 
 ## Projects
 
 | Folder | What it covers |
 |---|---|
-| network-topology.md | VLAN layout, device inventory, switch port map, management access paths |
+| network-topology.md | VLAN layout, DMZ, hypervisors and their link bonds, virtual machines, switch port use |
 | vm-migration | Moving coursework VMs from VMware to Proxmox |
 | ubuntu-lab-build | Ubuntu Server lab VM build and hardening |
 | remote-access | WireGuard remote access on pfSense |
