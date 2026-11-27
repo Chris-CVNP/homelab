@@ -8,3 +8,7 @@ id_rsa*
 id_ed25519*
 .env
 secrets/
+bitwarden_export_*.json
+config-*.xml
+*.pcap
+*.pcapng
